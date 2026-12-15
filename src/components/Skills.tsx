@@ -111,7 +111,7 @@ export function Skills() {
                           ease: [0.16, 1, 0.3, 1],
                         }
                   }
-                  className={`flex flex-col rounded-[18px] border border-[#E6DAC8] bg-[#FDFBF7] px-5 py-6 xl:px-6 xl:py-7 shadow-[0_6px_22px_-8px_rgba(62,48,34,0.08)] hover:border-[#CBB8A1] hover:shadow-[0_10px_26px_-10px_rgba(62,48,34,0.12)] transition-all duration-200 motion-reduce:transition-none ${
+                  className={`flex flex-col rounded-[18px] border border-[#E6DAC8] bg-[#FDFBF7] px-5 py-5 xl:px-6 xl:py-6 shadow-[0_6px_22px_-8px_rgba(62,48,34,0.08)] hover:border-[#CBB8A1] hover:shadow-[0_10px_26px_-10px_rgba(62,48,34,0.12)] transition-all duration-200 motion-reduce:transition-none ${
                     isWidePanel ? 'md:col-span-2' : ''
                   }`}
                 >

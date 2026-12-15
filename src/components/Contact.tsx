@@ -250,7 +250,7 @@ export function Contact({ onOpenModal }: ContactProps) {
           <div className="lg:col-span-6 min-w-0">
             <div
               aria-live="polite"
-              className="bg-[#FDFCFB] border border-[#EAEAEA] rounded-2xl p-6 sm:p-8 lg:p-10 xl:p-12"
+              className="bg-[#FDFCFB] border border-[#EAEAEA] rounded-2xl p-6 sm:p-8 lg:p-9 xl:p-10"
             >
               {submitted ? (
                 <div className="py-6 space-y-5">

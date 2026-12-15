@@ -437,7 +437,7 @@ function BrowserVideoPreview({
     return (
       <div
         ref={containerRef}
-        className="relative w-full max-w-[340px] sm:max-w-[390px] lg:max-w-[440px] xl:max-w-[475px] mx-auto p-[3px] rounded-[48px] sm:rounded-[56px] bg-gradient-to-b from-[#D4D3D8] via-[#6B6A71] to-[#B7B6BC] shadow-[0_36px_80px_-20px_rgba(30,28,26,0.38),0_14px_30px_-12px_rgba(30,28,26,0.2)] transition-transform duration-300 ease-out hover:-translate-y-0.5"
+        className="relative w-full max-w-[300px] sm:max-w-[320px] lg:max-w-[340px] xl:max-w-[360px] mx-auto p-[3px] rounded-[48px] sm:rounded-[56px] bg-gradient-to-b from-[#D4D3D8] via-[#6B6A71] to-[#B7B6BC] shadow-[0_36px_80px_-20px_rgba(30,28,26,0.38),0_14px_30px_-12px_rgba(30,28,26,0.2)] transition-transform duration-300 ease-out hover:-translate-y-0.5"
       >
         {/* Realistic side hardware buttons */}
         <span
@@ -1945,7 +1945,7 @@ function CoffeeShopShowcase({
           ? { duration: 0 }
           : { duration: 0.55, ease: [0.16, 1, 0.3, 1] }
       }
-      className="rounded-3xl border border-[#E8D8C7] bg-[#F5F0E9] p-6 sm:p-9 lg:p-12 xl:p-14"
+      className="rounded-3xl border border-[#E8D8C7] bg-[#F5F0E9] p-6 sm:p-8 lg:p-10 xl:p-11"
     >
       {/* Top Split: Editorial Café Brand Info & Live Auto-Scrolling Website Demonstration */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 xl:gap-16 items-center">
@@ -2185,7 +2185,7 @@ export function Projects({ onOpenModal }: ProjectsProps) {
           </div>
 
           {/* Alternating Two-Column Project Rows */}
-          <div className="space-y-16 sm:space-y-20 lg:space-y-24">
+          <div className="space-y-12 sm:space-y-16 lg:space-y-20">
             {PROJECTS.map((project, idx) => {
               if (project.id === 'prestige-institute-access-portal') {
                 return (

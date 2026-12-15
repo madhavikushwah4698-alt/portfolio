@@ -62,7 +62,7 @@ export function About() {
         >
           {/* Left Column: Editorial Portrait Frame */}
           <div className="lg:col-span-5 min-w-0 flex justify-start">
-            <div className="group overflow-hidden rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] aspect-[4/5] w-full max-w-[380px] sm:max-w-[440px] lg:max-w-[540px] shadow-[0_14px_34px_-16px_rgba(48,43,39,0.09)] transition-all duration-300 hover:border-[#806B5B]/70 hover:shadow-[0_22px_46px_-18px_rgba(48,43,39,0.14)]">
+            <div className="group overflow-hidden rounded-2xl border border-[#EAEAEA] bg-[#FFFFFF] aspect-[4/5] w-full max-w-[380px] sm:max-w-[420px] lg:max-w-[460px] shadow-[0_14px_34px_-16px_rgba(48,43,39,0.09)] transition-all duration-300 hover:border-[#806B5B]/70 hover:shadow-[0_22px_46px_-18px_rgba(48,43,39,0.14)]">
               {!imgError ? (
                 <img
                   src={PORTFOLIO_PROFILE.portraitSrc}
