@@ -1447,175 +1447,41 @@ const COFFEE_GALLERY_ITEMS = [
 ] as const;
 
 const COFFEE_LIVE_URL = 'https://ncb-nu.vercel.app/';
-const COFFEE_VIRTUAL_WIDTH = 1440;
-const COFFEE_VIRTUAL_HEIGHT = 810;
-
-function prepareLiveCoffeeHtml(rawHtml: string, originBase: string): string {
-  const base = originBase.endsWith('/') ? originBase : `${originBase}/`;
-
-  // Rewrite relative asset and stylesheet paths to load directly from the live deployment
-  // while leaving #section anchor links local to the srcDoc document.
-  let html = rawHtml.replace(
-    /\b(src|href)=("|')(?!(?:https?:|data:|mailto:|tel:|\/\/|#))([^"']+)\2/gi,
-    (_match, attr: string, quote: string, path: string) => {
-      const cleanPath = path.replace(/^\/+/, '');
-      return `${attr}=${quote}${base}${cleanPath}${quote}`;
-    }
-  );
-
-  const previewStyle = `<style>
-    html {
-      scroll-behavior: auto !important;
-      overflow: hidden !important;
-      scrollbar-width: none !important;
-      -ms-overflow-style: none !important;
-      overscroll-behavior: none !important;
-    }
-    html,
-    body,
-    body * {
-      animation: none !important;
-      transition: none !important;
-      pointer-events: none !important;
-      user-select: none !important;
-      -webkit-user-select: none !important;
-      touch-action: none !important;
-    }
-    html::-webkit-scrollbar,
-    body::-webkit-scrollbar {
-      display: none !important;
-      width: 0 !important;
-      height: 0 !important;
-    }
-  </style>`;
-
-  if (/<\/head>/i.test(html)) {
-    html = html.replace(/<\/head>/i, `${previewStyle}</head>`);
-  } else {
-    html = `${previewStyle}${html}`;
-  }
-
-  return html;
-}
+const COFFEE_GALLERY_AUTOPLAY_MS = 3000;
 
 interface CoffeeShopLivePreviewProps {
   liveUrl: string;
-  posterSrc: string;
   title: string;
+  slide: (typeof COFFEE_GALLERY_ITEMS)[number];
 }
 
 function CoffeeShopLivePreview({
   liveUrl,
-  posterSrc,
   title,
+  slide,
 }: CoffeeShopLivePreviewProps) {
-  const containerRef = useRef<HTMLAnchorElement | null>(null);
-  const [scale, setScale] = useState(0.5);
-  const [preparedHtml, setPreparedHtml] = useState<string | null>(null);
-  const [fetchFailed, setFetchFailed] = useState(false);
-  const [iframeLoaded, setIframeLoaded] = useState(false);
-
-  useEffect(() => {
-    const node = containerRef.current;
-    if (!node) return;
-
-    const updateScale = () => {
-      const width = node.getBoundingClientRect().width;
-      if (width > 0) setScale(width / COFFEE_VIRTUAL_WIDTH);
-    };
-
-    updateScale();
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', updateScale);
-      return () => window.removeEventListener('resize', updateScale);
-    }
-
-    const resizeObserver = new ResizeObserver(updateScale);
-    resizeObserver.observe(node);
-    return () => resizeObserver.disconnect();
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-
-    fetch(liveUrl, { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.text();
-      })
-      .then((html) => {
-        if (!cancelled) setPreparedHtml(prepareLiveCoffeeHtml(html, liveUrl));
-      })
-      .catch(() => {
-        if (!cancelled) setFetchFailed(true);
-      });
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [liveUrl]);
-
-  const handleIframeLoad = () => setIframeLoaded(true);
 
   return (
     <a
-      ref={containerRef}
       href={liveUrl}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Open ${title} live website in a new tab`}
       className="group/preview relative block w-full aspect-video overflow-hidden rounded-2xl border border-[#E8D8C7] bg-[#DFD8D1] shadow-[0_20px_48px_-20px_rgba(52,37,30,0.28)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-[#604533]/70 hover:shadow-[0_28px_60px_-18px_rgba(52,37,30,0.36)] cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#604533]"
     >
-      <img
-        src={posterSrc}
-        alt={`${title} live preview`}
-        decoding="async"
-        className={`pointer-events-none absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-500 ${
-          iframeLoaded ? 'opacity-0' : 'opacity-100'
-        }`}
-      />
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none select-none absolute inset-0 overflow-hidden"
-      >
-        <div
-          style={{
-            width: `${COFFEE_VIRTUAL_WIDTH}px`,
-            height: `${COFFEE_VIRTUAL_HEIGHT}px`,
-            transform: `scale(${scale})`,
-            transformOrigin: 'top left',
-          }}
-          className="pointer-events-none select-none relative overflow-hidden"
-        >
-          {preparedHtml ? (
-            <iframe
-              srcDoc={preparedHtml}
-              title={`${title} live website demonstration`}
-              tabIndex={-1}
-              aria-hidden="true"
-              onLoad={handleIframeLoad}
-              sandbox="allow-scripts allow-same-origin"
-              className={`pointer-events-none select-none block w-[1440px] h-[810px] border-0 transition-opacity duration-500 ${
-                iframeLoaded ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-          ) : fetchFailed ? (
-            <iframe
-              src={liveUrl}
-              title={`${title} live website demonstration`}
-              tabIndex={-1}
-              aria-hidden="true"
-              onLoad={handleIframeLoad}
-              className={`pointer-events-none select-none block w-[1440px] h-[810px] border-0 transition-opacity duration-500 ${
-                iframeLoaded ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-          ) : null}
-        </div>
-      </div>
+      <AnimatePresence initial={false} mode="sync">
+        <motion.img
+          key={slide.src}
+          src={slide.src}
+          alt={slide.alt}
+          decoding="async"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2, ease: 'easeInOut' }}
+          className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+        />
+      </AnimatePresence>
 
       <div
         aria-hidden="true"
@@ -1638,22 +1504,40 @@ function CoffeeShopShowcase({
 }: CoffeeShopShowcaseProps) {
   const prefersReducedMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
-  const [userSelected, setUserSelected] = useState(false);
+  const [showcaseVisible, setShowcaseVisible] = useState(false);
+  const showcaseRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (prefersReducedMotion || userSelected) return;
+    const node = showcaseRef.current;
+    if (!node) return;
+
+    if (typeof IntersectionObserver === 'undefined') {
+      setShowcaseVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setShowcaseVisible(entry.isIntersecting),
+      { threshold: 0.14 },
+    );
+    observer.observe(node);
+
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!showcaseVisible) return;
 
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % COFFEE_GALLERY_ITEMS.length);
-    }, 4200);
+    }, COFFEE_GALLERY_AUTOPLAY_MS);
 
     return () => window.clearInterval(timer);
-  }, [prefersReducedMotion, userSelected]);
+  }, [showcaseVisible]);
 
   const activeSlide = COFFEE_GALLERY_ITEMS[activeIndex] ?? COFFEE_GALLERY_ITEMS[0];
 
   const handleSelectSlide = (index: number) => {
-    setUserSelected(true);
     setActiveIndex(index);
   };
 
@@ -1669,6 +1553,7 @@ function CoffeeShopShowcase({
 
   return (
     <motion.article
+      ref={showcaseRef}
       initial={prefersReducedMotion ? false : { opacity: 0, y: 22 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.14 }}
@@ -1791,10 +1676,8 @@ function CoffeeShopShowcase({
         <div className="lg:col-span-7 lg:order-2 min-w-0">
           <CoffeeShopLivePreview
             liveUrl={project.liveUrl ?? COFFEE_LIVE_URL}
-            posterSrc={
-              project.demoVideo?.posterSrc ?? '/videos/coffee-shop-poster.jpg'
-            }
             title={project.title}
+            slide={activeSlide}
           />
         </div>
       </div>
