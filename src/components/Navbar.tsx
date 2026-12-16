@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Menu, X } from 'lucide-react';
+import { ChevronDown, Menu, X } from 'lucide-react';
 import { PORTFOLIO_PROFILE } from '../data/portfolioData';
 import type { ModalPayload } from './InfoModal';
 
@@ -23,8 +23,6 @@ const SECONDARY_NAV_LINKS = [
   { label: 'Coding Profiles', href: '#coding-profiles', id: 'coding-profiles' },
 ];
 
-const ALL_DRAWER_LINKS = [...PRIMARY_NAV_LINKS, ...SECONDARY_NAV_LINKS];
-
 // Ordered to match actual DOM vertical sequence for accurate scroll-spy tracking
 const SCROLL_SECTION_IDS = [
   'top',
@@ -44,6 +42,7 @@ const SECONDARY_SECTION_IDS = new Set(SECONDARY_NAV_LINKS.map((item) => item.id)
 export function Navbar(_props: NavbarProps) {
   const prefersReducedMotion = useReducedMotion();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerMoreOpen, setDrawerMoreOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [activeId, setActiveId] = useState('top');
   const [scrolled, setScrolled] = useState(false);
@@ -453,27 +452,23 @@ export function Navbar(_props: NavbarProps) {
                   ? { duration: 0 }
                   : { duration: 0.26, ease: [0.16, 1, 0.3, 1] }
               }
-              className="relative z-10 w-full max-w-sm bg-[#FFFFFF] border-l border-[#EAEAEA] h-full flex flex-col justify-between p-6 sm:p-8 shadow-2xl overflow-y-auto"
+              className="relative z-10 w-[83vw] max-w-none sm:w-full sm:max-w-sm bg-white border-l border-[#EAEAEA] h-full max-h-dvh flex flex-col shadow-2xl overflow-hidden"
             >
-              <div>
-                <div className="flex items-center justify-between border-b border-[#EAEAEA] pb-4">
-                  <span className="type-label text-[#625D58]">
-                    Navigation
-                  </span>
+              <div className="shrink-0 flex items-center justify-end px-6 pt-5 pb-3 sm:px-8">
                   <button
                     ref={closeButtonRef}
                     type="button"
                     onClick={() => setDrawerOpen(false)}
                     aria-label="Close navigation menu"
-                    className="min-h-[40px] min-w-[40px] rounded-md flex items-center justify-center text-[#302B27] hover:text-[#806B5B] hover:bg-[#FAFAFA] transition-colors duration-150"
+                    className="min-h-[44px] min-w-[44px] rounded-md flex items-center justify-center text-[#302B27] hover:text-[#806B5B] hover:bg-[#FAFAFA] transition-colors duration-150"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-6 h-6" />
                   </button>
-                </div>
+              </div>
 
-                <nav aria-label="Drawer navigation" className="mt-3 flex flex-col">
-                  {ALL_DRAWER_LINKS.map((item, idx) => {
-                    const num = String(idx + 1).padStart(2, '0');
+              <nav aria-label="Drawer navigation" className="flex-1 min-h-0 overflow-y-auto px-6 sm:px-8">
+                <div className="flex flex-col">
+                  {PRIMARY_NAV_LINKS.map((item) => {
                     const isActive = activeId === item.id;
                     return (
                       <a
@@ -484,42 +479,63 @@ export function Navbar(_props: NavbarProps) {
                           e.preventDefault();
                           handleLinkClick(item.href, item.id);
                         }}
-                        className={`group flex items-baseline justify-between py-2.5 border-b border-[#EAEAEA] transition-all duration-150 hover:pl-2 ${
-                          isActive ? 'text-[#806B5B] pl-1' : 'text-[#514A44] hover:text-[#806B5B]'
+                        className={`flex items-center justify-between min-h-[68px] py-4 border-b border-[#EAEAEA] transition-colors duration-150 ${
+                          isActive ? 'text-[#806B5B]' : 'text-[#302B27] hover:text-[#806B5B]'
                         }`}
                       >
-                        <span className="type-subsection-title flex items-center gap-2.5">
-                          {isActive && (
-                            <span
-                              className="w-1.5 h-1.5 rounded-full bg-[#806B5B] shrink-0"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span>{item.label}</span>
-                        </span>
-                        <span
-                          className={`type-label tabular-nums transition-colors ${
-                            isActive
-                              ? 'text-[#806B5B] font-semibold'
-                              : 'text-[#514A44] group-hover:text-[#806B5B]'
-                          }`}
-                        >
-                          {num}
-                        </span>
+                        <span className="type-subsection-title text-[1.125rem]">{item.label}</span>
                       </a>
                     );
                   })}
-                </nav>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => setDrawerMoreOpen((open) => !open)}
+                    aria-expanded={drawerMoreOpen}
+                    aria-controls="mobile-more-nav-menu"
+                    className="flex w-full items-center justify-between min-h-[68px] py-4 border-b border-[#EAEAEA] text-left text-[#302B27] hover:text-[#806B5B] transition-colors duration-150"
+                  >
+                    <span className="type-subsection-title text-[1.125rem]">More</span>
+                    <ChevronDown className={`w-5 h-5 text-[#8B8B8B] transition-transform duration-200 ${drawerMoreOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {drawerMoreOpen && (
+                      <motion.div
+                        id="mobile-more-nav-menu"
+                        inert={!drawerMoreOpen}
+                        initial={prefersReducedMotion ? { height: 'auto', opacity: 1 } : { height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                        transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
+                        className="overflow-hidden"
+                      >
+                        {SECONDARY_NAV_LINKS.map((item) => (
+                          <a
+                            key={item.href}
+                            href={item.href}
+                            aria-current={activeId === item.id ? 'location' : undefined}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              handleLinkClick(item.href, item.id);
+                            }}
+                            className={`flex items-center min-h-[56px] pl-4 py-3 border-b border-[#EAEAEA] type-nav text-base transition-colors duration-150 ${activeId === item.id ? 'text-[#806B5B]' : 'text-[#514A44] hover:text-[#806B5B]'}`}
+                          >
+                            {item.label}
+                          </a>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </nav>
 
-              <div className="pt-5 border-t border-[#EAEAEA]">
+              <div className="shrink-0 px-6 pt-5 pb-6 sm:px-8 sm:pb-8">
                 <a
                   href="#contact"
                   onClick={(e) => {
                     e.preventDefault();
                     handleLinkClick('#contact', 'contact');
                   }}
-                  className="type-button w-full min-h-[44px] px-5 py-2.5 rounded-md bg-[#806B5B] text-[#FFFFFF] hover:bg-[#6D5A4C] transition-colors duration-200 flex items-center justify-center"
+                  className="type-button w-full min-h-[60px] px-5 py-4 rounded-2xl bg-[#806B59] text-white hover:bg-[#5F4B3D] active:bg-[#5F4B3D] transition-colors duration-200 flex items-center justify-center text-lg"
                 >
                   Contact
                 </a>

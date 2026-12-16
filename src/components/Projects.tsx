@@ -1466,6 +1466,7 @@ function prepareLiveCoffeeHtml(rawHtml: string, originBase: string): string {
   const previewStyle = `<style>
     html {
       scroll-behavior: auto !important;
+      overflow: hidden !important;
       scrollbar-width: none !important;
       -ms-overflow-style: none !important;
       overscroll-behavior: none !important;
@@ -1473,6 +1474,8 @@ function prepareLiveCoffeeHtml(rawHtml: string, originBase: string): string {
     html,
     body,
     body * {
+      animation: none !important;
+      transition: none !important;
       pointer-events: none !important;
       user-select: none !important;
       -webkit-user-select: none !important;
@@ -1495,45 +1498,6 @@ function prepareLiveCoffeeHtml(rawHtml: string, originBase: string): string {
   return html;
 }
 
-function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-}
-
-function getCoffeeWaypoints(win: Window, doc: Document): number[] {
-  const maxScroll = Math.max(
-    0,
-    doc.documentElement.scrollHeight - win.innerHeight
-  );
-  if (maxScroll <= 20) return [0];
-
-  const getTop = (selector: string, topPadding: number): number | null => {
-    const el = doc.querySelector(selector);
-    if (!el) return null;
-    const rect = el.getBoundingClientRect();
-    const absoluteTop = Math.round(rect.top + win.scrollY - topPadding);
-    return Math.min(maxScroll, Math.max(0, absoluteTop));
-  };
-
-  const candidates = [
-    0,
-    getTop('#menu', 12),
-    getTop('#about', 20),
-    getTop('#gallery', 20),
-    maxScroll,
-  ].filter((y): y is number => y !== null);
-
-  const stops: number[] = [];
-  for (const y of candidates) {
-    if (stops.length === 0 || y - stops[stops.length - 1] > 48) {
-      stops.push(y);
-    }
-  }
-  if (stops[stops.length - 1] < maxScroll - 48) {
-    stops.push(maxScroll);
-  }
-  return stops;
-}
-
 interface CoffeeShopLivePreviewProps {
   liveUrl: string;
   posterSrc: string;
@@ -1545,58 +1509,32 @@ function CoffeeShopLivePreview({
   posterSrc,
   title,
 }: CoffeeShopLivePreviewProps) {
-  const prefersReducedMotion = useReducedMotion();
   const containerRef = useRef<HTMLAnchorElement | null>(null);
-  const iframeRef = useRef<HTMLIFrameElement | null>(null);
-
   const [scale, setScale] = useState(0.5);
   const [preparedHtml, setPreparedHtml] = useState<string | null>(null);
   const [fetchFailed, setFetchFailed] = useState(false);
   const [iframeLoaded, setIframeLoaded] = useState(false);
 
-  const isInViewRef = useRef(true);
-  const sameOriginReadyRef = useRef(false);
-  const settleTimerRef = useRef<number | null>(null);
-  const rafRef = useRef<number | null>(null);
-
-  const animRef = useRef<{
-    mode: 'pause' | 'scroll';
-    stopIndex: number;
-    phaseStart: number;
-    duration: number;
-    fromY: number;
-    toY: number;
-  } | null>(null);
-
-  const syncPlaybackRef = useRef<() => void>(() => {});
-
-  // Measure mockup screen width to scale the 1440x810 desktop website cleanly edge-to-edge
   useEffect(() => {
     const node = containerRef.current;
     if (!node) return;
 
     const updateScale = () => {
       const width = node.getBoundingClientRect().width;
-      if (width > 0) {
-        setScale(width / COFFEE_VIRTUAL_WIDTH);
-      }
+      if (width > 0) setScale(width / COFFEE_VIRTUAL_WIDTH);
     };
 
     updateScale();
-
     if (typeof ResizeObserver === 'undefined') {
       window.addEventListener('resize', updateScale);
       return () => window.removeEventListener('resize', updateScale);
     }
 
-    const resizeObserver = new ResizeObserver(() => {
-      updateScale();
-    });
+    const resizeObserver = new ResizeObserver(updateScale);
     resizeObserver.observe(node);
     return () => resizeObserver.disconnect();
   }, []);
 
-  // Fetch live site HTML (CORS-enabled) so the actual website can run natively & scroll smoothly
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
@@ -1607,12 +1545,10 @@ function CoffeeShopLivePreview({
         return res.text();
       })
       .then((html) => {
-        if (cancelled) return;
-        setPreparedHtml(prepareLiveCoffeeHtml(html, liveUrl));
+        if (!cancelled) setPreparedHtml(prepareLiveCoffeeHtml(html, liveUrl));
       })
       .catch(() => {
-        if (cancelled) return;
-        setFetchFailed(true);
+        if (!cancelled) setFetchFailed(true);
       });
 
     return () => {
@@ -1621,205 +1557,7 @@ function CoffeeShopLivePreview({
     };
   }, [liveUrl]);
 
-  useEffect(() => {
-    const stopLoop = () => {
-      if (rafRef.current !== null) {
-        window.cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-      animRef.current = null;
-    };
-
-    const syncPlayback = () => {
-      const shouldRun =
-        !prefersReducedMotion &&
-        iframeLoaded &&
-        sameOriginReadyRef.current &&
-        isInViewRef.current;
-
-      if (!shouldRun) {
-        stopLoop();
-        return;
-      }
-
-      if (rafRef.current !== null) return;
-
-      const iframe = iframeRef.current;
-      const win = iframe?.contentWindow;
-      const doc = iframe?.contentDocument;
-      if (!win || !doc) return;
-
-      const now = performance.now();
-      const currentY = win.scrollY;
-      const waypoints = getCoffeeWaypoints(win, doc);
-
-      if (waypoints.length <= 1) return;
-
-      if (currentY <= 24) {
-        animRef.current = {
-          mode: 'pause',
-          stopIndex: 0,
-          phaseStart: now,
-          duration: 1650,
-          fromY: currentY,
-          toY: 0,
-        };
-      } else {
-        const nextIndex = waypoints.findIndex((y) => y > currentY + 40);
-        if (nextIndex !== -1) {
-          const targetY = waypoints[nextIndex];
-          const distance = Math.abs(targetY - currentY);
-          animRef.current = {
-            mode: 'scroll',
-            stopIndex: nextIndex,
-            phaseStart: now,
-            duration: Math.min(1750, Math.max(950, distance * 1.45)),
-            fromY: currentY,
-            toY: targetY,
-          };
-        } else {
-          animRef.current = {
-            mode: 'pause',
-            stopIndex: waypoints.length - 1,
-            phaseStart: now,
-            duration: 950,
-            fromY: currentY,
-            toY: currentY,
-          };
-        }
-      }
-
-      const step = (frameNow: number) => {
-        const currentIframe = iframeRef.current;
-        const w = currentIframe?.contentWindow;
-        const d = currentIframe?.contentDocument;
-        const state = animRef.current;
-
-        if (!w || !d || !state) {
-          stopLoop();
-          return;
-        }
-
-        const stops = getCoffeeWaypoints(w, d);
-        if (stops.length <= 1) {
-          stopLoop();
-          return;
-        }
-
-        if (state.mode === 'pause') {
-          if (frameNow - state.phaseStart >= state.duration) {
-            const currentPos = w.scrollY;
-            if (state.stopIndex < stops.length - 1) {
-              const nextIdx = state.stopIndex + 1;
-              const targetY = stops[nextIdx];
-              const distance = Math.abs(targetY - currentPos);
-              animRef.current = {
-                mode: 'scroll',
-                stopIndex: nextIdx,
-                phaseStart: frameNow,
-                duration: Math.min(1750, Math.max(1050, distance * 1.45)),
-                fromY: currentPos,
-                toY: targetY,
-              };
-            } else {
-              // Smoothly glide back to top and repeat continuously
-              animRef.current = {
-                mode: 'scroll',
-                stopIndex: 0,
-                phaseStart: frameNow,
-                duration: 1850,
-                fromY: currentPos,
-                toY: 0,
-              };
-            }
-          }
-        } else {
-          const progress = Math.min(
-            1,
-            (frameNow - state.phaseStart) / Math.max(1, state.duration)
-          );
-          const eased = easeInOutCubic(progress);
-          const nextY = state.fromY + (state.toY - state.fromY) * eased;
-          w.scrollTo(0, nextY);
-
-          if (progress >= 1) {
-            w.scrollTo(0, state.toY);
-            animRef.current = {
-              mode: 'pause',
-              stopIndex: state.stopIndex,
-              phaseStart: frameNow,
-              duration: state.toY === 0 ? 1800 : 1750,
-              fromY: state.toY,
-              toY: state.toY,
-            };
-          }
-        }
-
-        rafRef.current = window.requestAnimationFrame(step);
-      };
-
-      rafRef.current = window.requestAnimationFrame(step);
-    };
-
-    syncPlaybackRef.current = syncPlayback;
-    syncPlayback();
-
-    return () => {
-      stopLoop();
-    };
-  }, [iframeLoaded, prefersReducedMotion]);
-
-  // Keep animation active whenever the preview is visible on screen
-  useEffect(() => {
-    const node = containerRef.current;
-    if (!node || typeof IntersectionObserver === 'undefined') return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        isInViewRef.current = entry.isIntersecting;
-        syncPlaybackRef.current();
-      },
-      { threshold: 0.15 }
-    );
-
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (settleTimerRef.current !== null) {
-        window.clearTimeout(settleTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleIframeLoad = () => {
-    setIframeLoaded(true);
-
-    const iframe = iframeRef.current;
-    if (!iframe) return;
-
-    try {
-      const win = iframe.contentWindow;
-      const doc = iframe.contentDocument;
-      if (!win || !doc) return;
-
-      sameOriginReadyRef.current = true;
-      syncPlaybackRef.current();
-
-      if (settleTimerRef.current !== null) {
-        window.clearTimeout(settleTimerRef.current);
-      }
-      settleTimerRef.current = window.setTimeout(() => {
-        syncPlaybackRef.current();
-      }, 350);
-    } catch {
-      sameOriginReadyRef.current = false;
-    }
-  };
+  const handleIframeLoad = () => setIframeLoaded(true);
 
   return (
     <a
@@ -1830,7 +1568,6 @@ function CoffeeShopLivePreview({
       aria-label={`Open ${title} live website in a new tab`}
       className="group/preview relative block w-full aspect-video overflow-hidden rounded-2xl border border-[#E8D8C7] bg-[#DFD8D1] shadow-[0_20px_48px_-20px_rgba(52,37,30,0.28)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-[#604533]/70 hover:shadow-[0_28px_60px_-18px_rgba(52,37,30,0.36)] cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#604533]"
     >
-      {/* Initial hero poster stays visible until the live site finishes loading */}
       <img
         src={posterSrc}
         alt={`${title} live preview`}
@@ -1840,10 +1577,9 @@ function CoffeeShopLivePreview({
         }`}
       />
 
-      {/* Clipped 1440x810 desktop website viewport — strictly non-interactive visual demo */}
       <div
         aria-hidden="true"
-        className="pointer-events-none select-none absolute inset-0 overflow-hidden transition-transform duration-500 ease-out group-hover/preview:scale-[1.012] motion-reduce:transition-none motion-reduce:group-hover/preview:scale-100"
+        className="pointer-events-none select-none absolute inset-0 overflow-hidden"
       >
         <div
           style={{
@@ -1856,7 +1592,6 @@ function CoffeeShopLivePreview({
         >
           {preparedHtml ? (
             <iframe
-              ref={iframeRef}
               srcDoc={preparedHtml}
               title={`${title} live website demonstration`}
               tabIndex={-1}
@@ -1869,12 +1604,11 @@ function CoffeeShopLivePreview({
             />
           ) : fetchFailed ? (
             <iframe
-              ref={iframeRef}
               src={liveUrl}
               title={`${title} live website demonstration`}
               tabIndex={-1}
               aria-hidden="true"
-              onLoad={() => setIframeLoaded(true)}
+              onLoad={handleIframeLoad}
               className={`pointer-events-none select-none block w-[1440px] h-[810px] border-0 transition-opacity duration-500 ${
                 iframeLoaded ? 'opacity-100' : 'opacity-0'
               }`}
@@ -1883,7 +1617,6 @@ function CoffeeShopLivePreview({
         </div>
       </div>
 
-      {/* Subtle hover indicator communicating click-to-open */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[#34251E]/0 transition-colors duration-300 group-hover/preview:bg-[#34251E]/[0.06]"
@@ -1898,7 +1631,6 @@ function CoffeeShopLivePreview({
     </a>
   );
 }
-
 function CoffeeShopShowcase({
   project,
   onInspect,
@@ -1947,7 +1679,7 @@ function CoffeeShopShowcase({
       }
       className="rounded-3xl border border-[#E8D8C7] bg-[#F5F0E9] p-6 sm:p-8 lg:p-10 xl:p-11"
     >
-      {/* Top Split: Editorial Café Brand Info & Live Auto-Scrolling Website Demonstration */}
+      {/* Top Split: Editorial Café Brand Info & Static Website Preview */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 xl:gap-16 items-center">
         {/* Left Column: Brand Storytelling, Highlights, Stack & Links */}
         <div className="lg:col-span-5 lg:order-1 min-w-0">
@@ -2055,7 +1787,7 @@ function CoffeeShopShowcase({
           </div>
         </div>
 
-        {/* Right Column: Live Auto-Scrolling Website Demonstration inside Screen Mockup */}
+        {/* Right Column: Static Website Demonstration inside Screen Mockup */}
         <div className="lg:col-span-7 lg:order-2 min-w-0">
           <CoffeeShopLivePreview
             liveUrl={project.liveUrl ?? COFFEE_LIVE_URL}
